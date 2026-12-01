@@ -1,5 +1,5 @@
 # This workflow will build an iOS project generated with XcodeGen
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-swift
+# For more information see: https://github.com
 
 name: Swift
 
@@ -24,16 +24,23 @@ jobs:
 
     - name: Build
       run: |
+        PROJECT=$(find . -maxdepth 2 -name "*.xcodeproj" | head -n 1)
+        SCHEME=$(basename "$PROJECT" .xcodeproj)
+        echo "Gefundenes Projekt: $PROJECT | Scheme: $SCHEME"
+
         xcodebuild build \
-          -project epf_cockpit_iOS.xcodeproj \
-          -scheme epf_cockpit_iOS \
+          -project "$PROJECT" \
+          -scheme "$SCHEME" \
           -destination 'platform=iOS Simulator,name=iPhone 16' \
           CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO
 
     - name: Run tests
       run: |
+        PROJECT=$(find . -maxdepth 2 -name "*.xcodeproj" | head -n 1)
+        SCHEME=$(basename "$PROJECT" .xcodeproj)
+
         xcodebuild test \
-          -project epf_cockpit_iOS.xcodeproj \
-          -scheme epf_cockpit_iOS \
+          -project "$PROJECT" \
+          -scheme "$SCHEME" \
           -destination 'platform=iOS Simulator,name=iPhone 16' \
           CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO
