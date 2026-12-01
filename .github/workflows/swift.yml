@@ -1,6 +1,3 @@
-# This workflow will build an iOS project generated with XcodeGen
-# For more information see: https://github.com
-
 name: Swift
 
 on:
@@ -22,15 +19,28 @@ jobs:
         brew install xcodegen
         xcodegen generate
 
-    - name: Build
+    - name: Build Unsigned IPA for Sideloading
       run: |
         PROJECT=$(find . -maxdepth 2 -name "*.xcodeproj" | head -n 1)
         SCHEME=$(basename "$PROJECT" .xcodeproj)
-        echo "Gefundenes Projekt: $PROJECT | Scheme: $SCHEME"
 
         xcodebuild build \
           -project "$PROJECT" \
           -scheme "$SCHEME" \
-          -destination 'generic/platform=iOS Simulator' \
-          CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO \
+          -configuration Release \
+          -destination 'generic/platform=iOS' \
+          -derivedDataPath build \
+          CODE_SIGN_IDENTITY="" \
+          CODE_SIGNING_REQUIRED=NO \
+          CODE_SIGNING_ALLOWED=NO \
           ASSETCATALOG_COMPILER_APPICON_NAME=""
+
+        mkdir -p Payload
+        cp -r build/Build/Products/Release-iphoneos/EPFCockpit.app Payload/
+        zip -r EPFCockpit.ipa Payload
+
+    - name: Upload IPA Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: EPFCockpit-IPA
+        path: EPFCockpit.ipa
