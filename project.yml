@@ -1,0 +1,39 @@
+name: EPFCockpit
+options:
+  bundleIdPrefix: de.example
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  EPFCockpit:
+    type: application
+    platform: iOS
+    sources: [EPFCockpit]
+    info:
+      path: EPFCockpit/Info.plist
+      properties:
+        CFBundleDisplayName: EPF Cockpit
+        NSBluetoothAlwaysUsageDescription: "Die App verbindet sich per Bluetooth mit deinem E-Scooter, um Telemetrie anzuzeigen und Funktionen zu steuern."
+        UIBackgroundModes:
+          - bluetooth-central
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIApplicationSupportsIndirectInputEvents: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.example.EPFCockpit
+        TARGETED_DEVICE_FAMILY: "1"
+  EPFCockpitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [EPFCockpitTests]
+    dependencies:
+      - target: EPFCockpit
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES

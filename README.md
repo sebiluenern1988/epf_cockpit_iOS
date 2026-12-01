@@ -1,0 +1,69 @@
+# EPF Cockpit für iOS (erster Port)
+
+SwiftUI-App (iOS 16+), die die Kernfunktionen der Android-App
+[DoM1niC/epf_cockpit_android](https://github.com/DoM1niC/epf_cockpit_android) auf dem iPhone bereitstellt.
+
+## Wichtig vorab
+
+- **Neuimplementierung, keine Quellcode-Übersetzung.** Das Android-Repo nennt auf der GitHub-Seite keine
+  Lizenz. Deshalb basiert dieser Code ausschließlich auf der dokumentierten Funktionsbeschreibung und
+  `docs/PROTOCOL.md` bzw. `docs/REVERSE_ENGINEERING.md`, nicht auf dem Kotlin-Quelltext. Wenn du das Projekt
+  veröffentlichen willst, frag beim Autor nach oder prüfe, ob im Repo eine LICENSE-Datei liegt.
+- **Nicht kompiliert und nicht am Gerät getestet.** Beim Schreiben stand keine Swift-Toolchain zur Verfügung.
+  Die dokumentierten Frames (Steuer-Frames inkl. CRC) wurden per Skript gegen die CRC-Implementierung geprüft,
+  die Unit-Tests bilden sie ab.
+- **Verifiziert ist das Protokoll laut Vorlage nur auf dem EPF Pulse Plus.** Ob dein EPF-2 Pro identisch
+  funkt, ist offen. Das Debug-Log (Terminal-Symbol) zeigt dann, wo es abweicht.
+- Bluetooth funktioniert nicht im Simulator, nur auf einem echten iPhone.
+
+## Projekt erzeugen
+
+```sh
+brew install xcodegen
+cd EPFCockpit
+xcodegen generate
+open EPFCockpit.xcodeproj
+```
+
+In Xcode unter *Signing & Capabilities* dein Team wählen und auf dem iPhone starten. Ohne XcodeGen: neues
+SwiftUI-iOS-Projekt anlegen, den Inhalt von `EPFCockpit/` hineinziehen, `NSBluetoothAlwaysUsageDescription`
+in den Info-Einstellungen setzen und unter *Signing & Capabilities* den Hintergrundmodus
+*Uses Bluetooth LE accessories* aktivieren.
+
+## Umgesetzt
+
+| Android-Funktion | iOS |
+|---|---|
+| BLE-Scan mit Namensfilter `HW_`, `ePF`, `EPF`, `ZYD` | ja (optional alle Geräte anzeigen) |
+| 6-stellige PIN (`AT+PWD[...]`), Standard-PIN 888888 | ja, in den Einstellungen änderbar |
+| Init-Burst und Heartbeat `A5 02 FD 5A` alle 600 ms | ja; zusätzlich an eingehende Daten gekoppelt, damit es im Hintergrund hält |
+| Dashboard: Tempo, Akku, Leistung, Spannung, Strom, Controller-/Motortemperatur, Trip, Gesamt | ja (ein Layout) |
+| Parken, Kick Start / Stand Stop | ja |
+| Blinkerton an/aus (`AT+TLVOICEOFF`) | ja |
+| Zweistufiges Wiederverbinden (direkt, dann Scan nach Name) | ja |
+| Modellabfrage (`AT+DEVICE?`) | ja, Anzeige am Dashboard-Ende |
+
+## Bewusst nicht enthalten (mögliche nächste Schritte)
+
+- **Fahrtenaufzeichnung mit GPS, Live-Streaming, vier Dashboard-Layouts:** machbar (SwiftData,
+  CoreLocation), für den ersten Aufschlag zurückgestellt.
+- **Widget, Quick-Settings-Kachel:** iOS hat keine Entsprechung der Kachel. Ein Widget oder eine
+  Lock-Screen-Steuerung wäre möglich, aber iOS erlaubt Widgets keine laufende BLE-Verbindung.
+- **NFC-Diagnose und Klonen von Tags:** nicht übernommen. iOS kann Tag-UIDs nicht frei schreiben oder
+  klonen, und ein Nachbau von Zugangs-Tags ist ohnehin heikel.
+- **Höchstgeschwindigkeit-Regler:** Die Doku beschreibt dafür keine Frames, deshalb fehlt er. Zudem kann
+  eine höhere Begrenzung die Straßenzulassung kosten.
+- **PIN ändern (`AT+PWDM`) und Firmware-Update:** weggelassen. Der TI-OAD-Dienst (`F000FFC1/FFC2`) wird
+  bewusst nicht angesprochen.
+
+## Annahmen
+
+1. **Blinkerton:** Die Doku sagt, bei diesem Modell bedeute die Abfrage `:1` "Ton an". Gesendet wird
+   `AT+TLVOICEOFF[1]` für an und `[0]` für aus. Falls es umgekehrt wirkt, in `ScooterCommand.voiceCommand` tauschen.
+2. **Modus beim Entparken:** Kick Start nutzt das Frame für "Parken aus" (`0x82`), Stand Stop `0xA2`. Ob `0xA2`
+   allein entparkt oder dauerhaft wiederholt werden muss, geht aus der Doku nicht hervor. Die App sendet beim
+   Umschalten einmalig.
+3. **Parken-Schalter:** Wie in der Vorlage wird er nur einmal aus der ersten Telemetrie übernommen und
+   danach nur durch Antippen geändert, weil Kick-Start-Frames das Park-Bit sonst kippen.
+4. **Hintergrundbetrieb:** Mit aktivem Hintergrundmodus hält der Heartbeat über eingehende Notifications.
+   Ob iOS die App lange genug wach hält, muss sich bei einer echten Fahrt zeigen.
