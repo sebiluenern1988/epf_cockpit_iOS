@@ -69,6 +69,7 @@ final class ScooterConnection: NSObject, ObservableObject {
         static let showAll = "showAllDevices"
         static let autoReconnect = "autoReconnect"
         static let lastName = "lastDeviceName"
+        static let fullRange = "fullRangeKm"
     }
 
     // MARK: Einstellungen (persistiert)
@@ -82,6 +83,10 @@ final class ScooterConnection: NSObject, ObservableObject {
     }
     @Published var autoReconnect: Bool {
         didSet { UserDefaults.standard.set(autoReconnect, forKey: Key.autoReconnect) }
+    }
+    /// Reichweite bei vollem Akku (km), Ausgangswert für die Restreichweiten-Schätzung.
+    @Published var fullRangeKm: Double {
+        didSet { UserDefaults.standard.set(fullRangeKm, forKey: Key.fullRange) }
     }
     /// Alle empfangenen Frames ins Log schreiben (ca. 8 pro Sekunde, nur zur Fehlersuche).
     @Published var logRawFrames = false
@@ -97,6 +102,25 @@ final class ScooterConnection: NSObject, ObservableObject {
 
     @Published private(set) var telemetry: PulseTelemetry?
     @Published private(set) var lastUpdate: Date?
+    /// Leistung der letzten 60 s (zwei Werte pro Sekunde), negativ = Rekuperation
+    @Published private(set) var powerHistory: [Double] = []
+    private var lastHistoryAppend = Date.distantPast
+    /// Akkustand und Gesamt-km beim ersten Telemetrie-Paket der Fahrt (für den gemessenen Verbrauch).
+    private var rangeStart: (battery: Int, km: Double)?
+
+    /// Restreichweite in km. Sobald ≥ 0,5 km gefahren und ≥ 2 % verbraucht sind, wird der
+    /// gemessene Verbrauch (km pro %) genutzt, sonst Akku % × Reichweite bei vollem Akku.
+    var rangeEstimate: (km: Double, measured: Bool)? {
+        guard let t = telemetry else { return nil }
+        if let start = rangeStart {
+            let used = start.battery - t.batteryPercent
+            let driven = t.totalKm - start.km
+            if used >= 2, driven >= 0.5 {
+                return (Double(t.batteryPercent) * driven / Double(used), true)
+            }
+        }
+        return (Double(t.batteryPercent) / 100 * fullRangeKm, false)
+    }
 
     /// Wird nur einmal aus der ersten Telemetrie übernommen und danach nur durch
     /// Nutzeraktionen geändert (Kick-Start-Frames kippen sonst das Park-Bit).
@@ -145,6 +169,8 @@ final class ScooterConnection: NSObject, ObservableObject {
         showAllDevices = defaults.bool(forKey: Key.showAll)
         autoReconnect = (defaults.object(forKey: Key.autoReconnect) as? Bool) ?? true
         lastName = defaults.string(forKey: Key.lastName)
+        let storedRange = defaults.double(forKey: Key.fullRange)
+        fullRangeKm = storedRange > 0 ? storedRange : 30
         super.init()
         central = CBCentralManager(delegate: self, queue: .main)
     }
@@ -227,6 +253,9 @@ final class ScooterConnection: NSObject, ObservableObject {
         loggedFirstTelemetry = false
         telemetry = nil
         lastUpdate = nil
+        powerHistory = []
+        rangeStart = nil
+        lastHistoryAppend = .distantPast
         parked = nil
         voiceOn = nil
         deviceModel = nil
@@ -447,8 +476,16 @@ final class ScooterConnection: NSObject, ObservableObject {
                     loggedFirstTelemetry = true
                     log.add("Erste Telemetrie: \(frame.hexString)")
                 }
+                if rangeStart == nil { rangeStart = (t.batteryPercent, t.totalKm) }
                 if telemetry != t { telemetry = t }
                 lastUpdate = Date()
+                if Date().timeIntervalSince(lastHistoryAppend) >= 0.5 {
+                    lastHistoryAppend = Date()
+                    powerHistory.append(t.powerWatts)
+                    if powerHistory.count > 120 {
+                        powerHistory.removeFirst(powerHistory.count - 120)
+                    }
+                }
                 if parked == nil { parked = t.isParked }
             } else if !logRawFrames, frame.count > 3, frame[3] != 0x00 {
                 log.add("Unbekannter Frame: \(frame.hexString)")

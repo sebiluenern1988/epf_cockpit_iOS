@@ -8,22 +8,41 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("PIN (6 Ziffern)", text: $scooter.pin)
-                        .keyboardType(.numberPad)
-                        .onChange(of: scooter.pin) { value in
-                            let cleaned = String(value.filter(\.isNumber).prefix(6))
-                            if cleaned != value { scooter.pin = cleaned }
-                        }
+                    HStack {
+                        Text("PIN (6 Ziffern)")
+                        Spacer()
+                        TextField("PIN", text: $scooter.pin)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: 110)
+                            .onChange(of: scooter.pin) { value in
+                                let cleaned = String(value.filter(\.isNumber).prefix(6))
+                                if cleaned != value { scooter.pin = cleaned }
+                            }
+                    }
                 } header: {
                     Text("PIN")
                 } footer: {
                     Text("Werkseinstellung laut Protokolldoku: \(ScooterCommand.defaultPIN). Bei falscher PIN trennt der Scooter die Verbindung.")
                 }
+                .listRowBackground(Theme.surface)
 
                 Section("Verbindung") {
                     Toggle("Automatisch wiederverbinden", isOn: $scooter.autoReconnect)
                     Toggle("Alle Bluetooth-Geräte anzeigen", isOn: $scooter.showAllDevices)
                 }
+                .listRowBackground(Theme.surface)
+
+                Section {
+                    Stepper(value: $scooter.fullRangeKm, in: 5...100, step: 1) {
+                        Text("Reichweite voll: \(Int(scooter.fullRangeKm)) km")
+                    }
+                } header: {
+                    Text("Reichweite")
+                } footer: {
+                    Text("Startwert der Schätzung. Nach ca. 0,5 km Fahrt und 2 % Akkuverbrauch rechnet die App mit deinem gemessenen Verbrauch.")
+                }
+                .listRowBackground(Theme.surface)
 
                 Section {
                     Toggle("Rohdaten im Log mitschreiben", isOn: $scooter.logRawFrames)
@@ -32,7 +51,11 @@ struct SettingsView: View {
                 } footer: {
                     Text("Schreibt jedes empfangene Paket ins Debug-Log (ca. 8 pro Sekunde).")
                 }
+                .listRowBackground(Theme.surface)
             }
+            .tint(Theme.regen)
+            .scrollContentBackground(.hidden)
+            .background(Theme.bg.ignoresSafeArea())
             .navigationTitle("Einstellungen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

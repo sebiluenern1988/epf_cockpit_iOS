@@ -6,7 +6,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1"
+    MARKETING_VERSION: "0.3"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   EPFCockpit:
@@ -21,6 +21,7 @@ targets:
         UIBackgroundModes:
           - bluetooth-central
         UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIApplicationSupportsIndirectInputEvents: true

@@ -1,4 +1,4 @@
-# EPF Cockpit für iOS (erster Port)
+# EPF Cockpit für iOS (v0.2, dunkles Design)
 
 SwiftUI-App (iOS 16+), die die Kernfunktionen der Android-App
 [DoM1niC/epf_cockpit_android](https://github.com/DoM1niC/epf_cockpit_android) auf dem iPhone bereitstellt.
@@ -15,6 +15,21 @@ SwiftUI-App (iOS 16+), die die Kernfunktionen der Android-App
 - **Verifiziert ist das Protokoll laut Vorlage nur auf dem EPF Pulse Plus.** Ob dein EPF-2 Pro identisch
   funkt, ist offen. Das Debug-Log (Terminal-Symbol) zeigt dann, wo es abweicht.
 - Bluetooth funktioniert nicht im Simulator, nur auf einem echten iPhone.
+
+## Design und Navigation (v0.2)
+
+- Durchgehend dunkel (`UIUserInterfaceStyle: Dark`), Farben zentral in `Components/Theme.swift`.
+- **Kombinierte Kreisanzeige** (`Components/CockpitGauge.swift`): drei konzentrische 270°-Ringe. Außen Tempo
+  (0–25 km/h), Mitte Leistung ±600 W ab 12 Uhr (orange = Antrieb, grün nach links = Rekuperation), innen Akku.
+- **Tab-Navigation:** Cockpit, Daten (Leistungsverlauf der letzten 60 s, Spitze/Rekuperation/Mittel),
+  Steuerung (Parken, Modus, Blinkerton), System (Geräteinfo, Einstellungen, Debug-Log, Trennen).
+- **Cockpit-Zusatz (v0.3):** Schalter für Parkbremse, Licht und Zero-Start (= Stand-Stop-Modus), Restreichweite
+  in km (Startwert Akku % × Reichweite voll, einstellbar; nach 0,5 km und 2 % Verbrauch aus deinem Fahrverbrauch).
+  Das Licht ist deaktiviert, weil im Pulse-Plus-Protokoll kein Licht-Befehl dokumentiert ist.
+- **Hintergrundbild:** Eigenes Foto als `ScooterBackground` in `Assets.xcassets/ScooterBackground.imageset`
+  ablegen (Datei hineinziehen). Ohne Bild erscheint eine Linienzeichnung des Scooters.
+- Die Fahrstufe wird angezeigt; ein Tempolimit pro Stufe liest das Protokoll nicht aus.
+- Browser-Vorschau des Designs mit simulierten Daten: siehe Artifact-Link im Chat.
 
 ## Projekt erzeugen
 

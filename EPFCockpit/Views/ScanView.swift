@@ -3,6 +3,8 @@ import CoreBluetooth
 
 struct ScanView: View {
     @EnvironmentObject private var scooter: ScooterConnection
+    @Binding var showLog: Bool
+    @Binding var showSettings: Bool
 
     var body: some View {
         List {
@@ -10,38 +12,44 @@ struct ScanView: View {
                 statusRow
                 if let error = scooter.errorMessage {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.bad)
                         .font(.footnote)
                 }
             }
+            .listRowBackground(Theme.surface)
 
             if scooter.phase == .reconnecting {
                 Section {
-                    Button("Wiederverbinden abbrechen", role: .cancel) {
-                        scooter.disconnect()
-                    }
+                    Button("Wiederverbinden abbrechen") { scooter.disconnect() }
                 }
+                .listRowBackground(Theme.surface)
             } else {
-                Section("Geräte in der Nähe") {
+                Section {
                     if scooter.devices.isEmpty {
                         Text(scooter.phase == .scanning ? "Suche läuft …" : "Keine Geräte gefunden")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                     }
                     ForEach(scooter.devices) { device in
                         Button {
                             scooter.connect(to: device.id)
                         } label: {
                             HStack {
-                                Text(device.name)
+                                Text(device.name).foregroundStyle(Theme.text)
                                 Spacer()
                                 Text("\(device.rssi) dBm")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.muted)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Theme.muted)
                             }
                         }
                         .disabled(busy)
                     }
+                } header: {
+                    Text("Geräte in der Nähe")
                 }
+                .listRowBackground(Theme.surface)
 
                 Section {
                     Button(scooter.phase == .scanning ? "Suche stoppen" : "Suche starten") {
@@ -53,12 +61,29 @@ struct ScanView: View {
                          ? "Alle Bluetooth-Geräte werden angezeigt."
                          : "Angezeigt werden Geräte, deren Name mit HW_, ePF, EPF oder ZYD beginnt.")
                 }
+                .listRowBackground(Theme.surface)
             }
 
             if busy {
                 Section {
-                    Button("Abbrechen", role: .cancel) { scooter.disconnect() }
+                    Button("Abbrechen") { scooter.disconnect() }
                 }
+                .listRowBackground(Theme.surface)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.bg.ignoresSafeArea())
+        .navigationTitle("Scooter suchen")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                    .accessibilityLabel("Einstellungen")
+            }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button { showLog = true } label: { Image(systemName: "terminal") }
+                    .accessibilityLabel("Debug-Log")
             }
         }
         .onAppear { scooter.startScan() }
@@ -82,28 +107,28 @@ struct ScanView: View {
                 progress("Verbindung verloren, verbinde erneut …")
             default:
                 Label("Bluetooth bereit", systemImage: "checkmark.circle")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Theme.regen)
             }
         case .poweredOff:
             Label("Bluetooth ist ausgeschaltet", systemImage: "exclamationmark.circle")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.warn)
         case .unauthorized:
             Label("Bluetooth-Zugriff verweigert. Bitte in den iOS-Einstellungen erlauben.",
                   systemImage: "lock.circle")
-                .foregroundStyle(.red)
+                .foregroundStyle(Theme.bad)
         case .unsupported:
             Label("Bluetooth LE wird nicht unterstützt (Simulator?)", systemImage: "xmark.circle")
-                .foregroundStyle(.red)
+                .foregroundStyle(Theme.bad)
         default:
             Label("Bluetooth wird initialisiert …", systemImage: "hourglass")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
         }
     }
 
     private func progress(_ text: String) -> some View {
         HStack {
-            ProgressView()
-            Text(text).padding(.leading, 8)
+            ProgressView().tint(Theme.speed)
+            Text(text).foregroundStyle(Theme.text).padding(.leading, 8)
         }
     }
 }
