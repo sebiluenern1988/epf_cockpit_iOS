@@ -41,7 +41,7 @@ enum ScooterCommand {
     static let heartbeatInterval: TimeInterval = 0.6
 
     static func controlFrame(op: UInt8) -> [UInt8] {
-        ModbusCRC.appending(to: [0xAF, 0x00, 0x0A, op, 0x00, 0x06, 0x0F, 0x14])
+        ModbusCRC.appending(to: [0xAF, 0x00, 0x0A, op, 0x00, 0x06, 0x16, 0x16])
     }
 
     /// Die Doku nennt `AT+PWD[123456]`. Die eckigen Klammern gehören wörtlich zum
