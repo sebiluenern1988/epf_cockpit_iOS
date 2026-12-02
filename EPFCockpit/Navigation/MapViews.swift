@@ -21,7 +21,7 @@ struct RouteMapView: UIViewRepresentable {
 
     func updateUIView(_ map: MKMapView, context: Context) {
         let coordinator = context.coordinator
-        guard coordinator.shownRoute !== service.route else { return }
+        guard coordinator.shownRoute?.polyline !== service.route?.polyline else { return }
         coordinator.shownRoute = service.route
         map.removeOverlays(map.overlays)
         map.removeAnnotations(map.annotations.filter { !($0 is MKUserLocation) })
@@ -45,7 +45,7 @@ struct RouteMapView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     final class Coordinator: NSObject, MKMapViewDelegate {
-        var shownRoute: MKRoute?
+        var shownRoute: NavRoute?
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
