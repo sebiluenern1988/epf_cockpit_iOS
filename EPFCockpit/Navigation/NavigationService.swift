@@ -35,10 +35,53 @@ final class LocationHelper: NSObject, ObservableObject, CLLocationManagerDelegat
     }
 }
 
-/// Zielsuche, Routenberechnung und Routenführung mit Apple Karten (MapKit). Kein Konto, kein Token.
-///
-/// MapKit liefert Karte, Suche und Route samt Abbiegeschritten, aber keine fertige Navigationsoberfläche.
-/// Banner, Fortschritt, Neuberechnung und Sprachansagen sind deshalb hier selbst gebaut.
+// MARK: - Routen-Modelle (Ersatz für MKRoute)
+
+struct NavRoute {
+    struct Step {
+        let instructions: String
+        let distance: Double
+    }
+    let polyline: MKPolyline
+    let distance: Double
+    let expectedTravelTime: TimeInterval
+    let steps: [Step]
+}
+
+// MARK: - OSRM JSON-Antwortmodelle
+
+private struct OSRMResponse: Decodable {
+    let routes: [OSRMRoute]
+}
+
+private struct OSRMRoute: Decodable {
+    let distance: Double
+    let duration: Double
+    let geometry: OSRMGeometry
+    let legs: [OSRMLeg]
+}
+
+private struct OSRMGeometry: Decodable {
+    let coordinates: [[Double]]
+}
+
+private struct OSRMLeg: Decodable {
+    let steps: [OSRMStep]
+}
+
+private struct OSRMStep: Decodable {
+    let distance: Double
+    let name: String
+    let maneuver: OSRMManeuver
+}
+
+private struct OSRMManeuver: Decodable {
+    let type: String
+    let modifier: String?
+}
+
+// MARK: - NavigationService
+
 @MainActor
 final class NavigationService: ObservableObject {
     enum State: Equatable {
@@ -65,7 +108,7 @@ final class NavigationService: ObservableObject {
     @Published var query = ""
     @Published private(set) var results: [Destination] = []
     @Published private(set) var destination: Destination?
-    @Published private(set) var route: MKRoute?
+    @Published private(set) var route: NavRoute?
     @Published private(set) var state: State = .idle
     @Published private(set) var distanceKm = 0.0
     @Published private(set) var durationMin = 0
@@ -124,18 +167,18 @@ final class NavigationService: ObservableObject {
         }
     }
 
-    // MARK: Route
+    // MARK: Route (via OSRM Bike-Profil)
 
     func route(to target: Destination) async {
         destination = target
         results = []
-        guard location.last != nil else {
+        guard let startLoc = location.last else {
             state = .failed("Dein Standort ist noch unbekannt. Bitte Standortfreigabe prüfen.")
             return
         }
         state = .routing
         do {
-            let found = try await calculateRoute(to: target.coordinate)
+            let found = try await calculateRoute(from: startLoc.coordinate, to: target.coordinate)
             route = found
             prepare(found)
             distanceKm = found.distance / 1000
@@ -146,28 +189,79 @@ final class NavigationService: ObservableObject {
         }
     }
 
-    private func calculateRoute(to coordinate: CLLocationCoordinate2D) async throws -> MKRoute {
-        let request = MKDirections.Request()
-        request.source = MKMapItem.forCurrentLocation()
-        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
-        // Der E-Scooter fährt wie ein Fahrrad. Ältere iOS-Versionen kennen kein Radprofil, dann Fußweg-Route.
-        if #available(iOS 26.0, *) {
-            request.transportType = .cycling
-        } else {
-            request.transportType = .walking
+    private func calculateRoute(from start: CLLocationCoordinate2D, to coordinate: CLLocationCoordinate2D) async throws -> NavRoute {
+        // OSRM erwartet Longitude,Latitude! steps=true liefert Abbiegehinweise.
+        let urlString = "https://router.project-osrm.org/route/v1/bike/\(start.longitude),\(start.latitude);\(coordinate.longitude),\(coordinate.latitude)?overview=full&geometries=geojson&steps=true"
+        
+        guard let url = URL(string: urlString) else {
+            throw URLError(.badURL)
         }
-        let response = try await MKDirections(request: request).calculate()
-        guard let first = response.routes.first else { throw URLError(.resourceUnavailable) }
-        return first
+        
+        let (data, response) = try await URLSession.shared.data(from: url)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        
+        let decoded = try JSONDecoder().decode(OSRMResponse.self, from: data)
+        guard let osrmRoute = decoded.routes.first else {
+            throw URLError(.resourceUnavailable)
+        }
+        
+        let coords = osrmRoute.geometry.coordinates.map {
+            CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0])
+        }
+        let polyline = MKPolyline(coordinates: coords, count: coords.count)
+        
+        let steps: [NavRoute.Step] = osrmRoute.legs.flatMap { $0.steps }.map { step in
+            NavRoute.Step(
+                instructions: Self.germanInstruction(for: step),
+                distance: step.distance
+            )
+        }
+        
+        return NavRoute(
+            polyline: polyline,
+            distance: osrmRoute.distance,
+            expectedTravelTime: osrmRoute.duration,
+            steps: steps
+        )
+    }
+
+    /// Übersetzt OSRM-Manöver in deutsche Abbiegehinweise (kompatibel mit symbol(for:))
+    private static func germanInstruction(for step: OSRMStep) -> String {
+        let street = step.name.isEmpty ? "" : " auf \(step.name)"
+        let mod = step.maneuver.modifier ?? ""
+        
+        if step.maneuver.type == "arrive" {
+            return "Ziel erreicht"
+        }
+        if step.maneuver.type == "depart" {
+            return "Starten\(street)"
+        }
+        if mod.contains("uturn") {
+            return "Bitte wenden\(street)"
+        }
+        if mod.contains("left") {
+            let prefix = mod.contains("slight") ? "Leicht links" : (mod.contains("sharp") ? "Scharf links" : "Links")
+            return "\(prefix) abbiegen\(street)"
+        }
+        if mod.contains("right") {
+            let prefix = mod.contains("slight") ? "Leicht rechts" : (mod.contains("sharp") ? "Scharf rechts" : "Rechts")
+            return "\(prefix) abbiegen\(street)"
+        }
+        if step.maneuver.type == "roundabout" || step.maneuver.type == "rotary" {
+            return "In den Kreisverkehr einfahren\(street)"
+        }
+        return street.isEmpty ? "Dem Verlauf der Straße folgen" : "Weiter\(street)"
     }
 
     /// Streckenprofil der Route für Fortschritt und Abbiegeschritte vorbereiten.
-    private func prepare(_ route: MKRoute) {
+    private func prepare(_ route: NavRoute) {
         let points = route.polyline.points()
         var total = 0.0
         cumulative = [0]
         for i in 1..<max(route.polyline.pointCount, 1) {
-            total += MKMetersBetweenMapPoints(points[i - 1], points[i])
+            total += points[i - 1].distance(to: points[i])
             cumulative.append(total)
         }
         var end = 0.0
@@ -217,7 +311,7 @@ final class NavigationService: ObservableObject {
         var best = 0
         var bestDistance = Double.greatestFiniteMagnitude
         for i in 0..<route.polyline.pointCount {
-            let d = MKMetersBetweenMapPoints(here, points[i])
+            let d = here.distance(to: points[i])
             if d < bestDistance { bestDistance = d; best = i }
         }
 
@@ -226,7 +320,7 @@ final class NavigationService: ObservableObject {
             lastReroute = Date()
             speak("Route wird neu berechnet.", key: "reroute\(Date().timeIntervalSince1970)")
             Task {
-                if let fresh = try? await calculateRoute(to: target.coordinate) {
+                if let fresh = try? await calculateRoute(from: loc.coordinate, to: target.coordinate) {
                     self.route = fresh
                     self.prepare(fresh)
                     self.spoken = []
