@@ -1,4 +1,4 @@
-# EPF Cockpit für iOS (v0.2, dunkles Design)
+# EPF Cockpit für iOS (v0.5, dunkles Design, Navigation)
 
 SwiftUI-App (iOS 16+), die die Kernfunktionen der Android-App
 [DoM1niC/epf_cockpit_android](https://github.com/DoM1niC/epf_cockpit_android) auf dem iPhone bereitstellt.
@@ -28,8 +28,23 @@ SwiftUI-App (iOS 16+), die die Kernfunktionen der Android-App
   Das Licht ist deaktiviert, weil im Pulse-Plus-Protokoll kein Licht-Befehl dokumentiert ist.
 - **Hintergrundbild:** Eigenes Foto als `ScooterBackground` in `Assets.xcassets/ScooterBackground.imageset`
   ablegen (Datei hineinziehen). Ohne Bild erscheint eine Linienzeichnung des Scooters.
+- **Zero-Start** sendet den Modus sofort beim Umlegen (ungeprüft: kann die Parkbremse lösen). Der Licht-Schalter
+  wurde entfernt.
 - Die Fahrstufe wird angezeigt; ein Tempolimit pro Stufe liest das Protokoll nicht aus.
 - Browser-Vorschau des Designs mit simulierten Daten: siehe Artifact-Link im Chat.
+
+## Navigation (Apple Karten / MapKit)
+
+Neuer Tab **Navigation**: Ziel suchen (Apple-Ortssuche), Route berechnen (Strecke, Dauer, Ankunft, Warnung bei knapper
+Reichweite), dann Routenführung im Tab mit Abbiegebanner, Restdistanz, automatischer Neuberechnung und deutschen
+Sprachansagen. Im **Cockpit-Hintergrund** läuft die dunkle Apple-Karte mit deiner Position und der Route.
+
+- Kein Konto, kein Token, keine Zusatzkosten, keine Fremd-Pakete.
+- Die Apple-Karten-App selbst lässt sich nicht einbetten; eingebaut ist die MapKit-Karte mit eigener Führung.
+  MapKit hat keine fertige Navigationsoberfläche, Banner, Fortschritt und Ansagen stammen aus `Navigation/`.
+- Radprofil für die Route gibt es nur auf neuem iOS (Prüfung auf iOS 26); ältere Versionen routen als Fußgänger.
+- Nicht kompiliert und nicht auf der Straße getestet. Im Xcode-Simulator lässt sich eine Fahrt über
+  *Features > Location* simulieren.
 
 ## Projekt erzeugen
 

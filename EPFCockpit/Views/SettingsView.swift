@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var scooter: ScooterConnection
+    @EnvironmentObject private var navigation: NavigationService
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -41,6 +42,15 @@ struct SettingsView: View {
                     Text("Reichweite")
                 } footer: {
                     Text("Startwert der Schätzung. Nach ca. 0,5 km Fahrt und 2 % Akkuverbrauch rechnet die App mit deinem gemessenen Verbrauch.")
+                }
+                .listRowBackground(Theme.surface)
+
+                Section {
+                    Toggle("Sprachansagen", isOn: $navigation.voiceEnabled)
+                } header: {
+                    Text("Navigation")
+                } footer: {
+                    Text("Abbiegehinweise werden auf Deutsch angesagt.")
                 }
                 .listRowBackground(Theme.surface)
 
