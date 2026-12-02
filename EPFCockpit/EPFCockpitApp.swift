@@ -4,6 +4,7 @@ import UIKit
 @main
 struct EPFCockpitApp: App {
     @StateObject private var scooter = ScooterConnection()
+    @StateObject private var navigation = NavigationService()
 
     init() {
         // Segment-Picker (Fahrmodus) im Instrumenten-Look
@@ -18,6 +19,7 @@ struct EPFCockpitApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(scooter)
+                .environmentObject(navigation)
                 .preferredColorScheme(.dark)
                 .tint(Theme.speed)
         }

@@ -29,15 +29,19 @@ struct RootView: View {
 struct MainTabView: View {
     @Binding var showLog: Bool
     @Binding var showSettings: Bool
+    @EnvironmentObject private var navigation: NavigationService
     @State private var tab: Tab = .cockpit
 
-    private enum Tab: Hashable { case cockpit, data, control, system }
+    private enum Tab: Hashable { case cockpit, navigation, data, control, system }
 
     var body: some View {
         TabView(selection: $tab) {
             CockpitTab()
                 .tabItem { Label("Cockpit", systemImage: "speedometer") }
                 .tag(Tab.cockpit)
+            NavigationTab()
+                .tabItem { Label("Navigation", systemImage: "location.north.line") }
+                .tag(Tab.navigation)
             DataTab()
                 .tabItem { Label("Daten", systemImage: "chart.xyaxis.line") }
                 .tag(Tab.data)
@@ -53,7 +57,10 @@ struct MainTabView: View {
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarColorScheme(.dark, for: .tabBar)
         // Cockpit: Bildschirm während der Fahrt nicht abdunkeln
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            navigation.start()
+        }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 }

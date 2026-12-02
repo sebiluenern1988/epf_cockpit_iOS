@@ -1,0 +1,46 @@
+name: Swift
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+
+    runs-on: macos-15-intel
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install XcodeGen & Generate Project
+      run: |
+        brew install xcodegen
+        xcodegen generate
+
+    - name: Build Unsigned IPA for Sideloading
+      run: |
+        PROJECT=$(find . -maxdepth 2 -name "*.xcodeproj" | head -n 1)
+        SCHEME=$(basename "$PROJECT" .xcodeproj)
+
+        xcodebuild build \
+          -project "$PROJECT" \
+          -scheme "$SCHEME" \
+          -configuration Release \
+          -destination 'generic/platform=iOS' \
+          -derivedDataPath build \
+          CODE_SIGN_IDENTITY="" \
+          CODE_SIGNING_REQUIRED=NO \
+          CODE_SIGNING_ALLOWED=NO \
+          ASSETCATALOG_COMPILER_APPICON_NAME=""
+
+        mkdir -p Payload
+        cp -r build/Build/Products/Release-iphoneos/EPFCockpit.app Payload/
+        zip -r EPFCockpit.ipa Payload
+
+    - name: Upload IPA Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: EPFCockpit-IPA
+        path: EPFCockpit.ipa

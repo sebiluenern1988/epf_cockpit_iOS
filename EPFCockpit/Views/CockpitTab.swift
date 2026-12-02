@@ -40,7 +40,7 @@ struct CockpitTab: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
-        .background(ScooterBackdrop())
+        .background(CockpitBackground())
     }
 
     private var rangeCard: some View {
@@ -71,10 +71,6 @@ struct CockpitTab: View {
                     get: { scooter.parked ?? false },
                     set: { scooter.setParked($0) }), tint: Theme.regen)
                 CardDivider()
-                // Im Pulse-Plus-Protokoll ist kein Licht-Befehl dokumentiert.
-                switchRow("Licht", on: .constant(false), tint: Theme.power, note: "nicht verfügbar")
-                    .disabled(true)
-                CardDivider()
                 switchRow("Zero-Start", on: Binding(
                     get: { scooter.driveMode == .standStop },
                     set: { scooter.setDriveMode($0 ? .standStop : .kickStart) }), tint: Theme.speed)
@@ -83,11 +79,10 @@ struct CockpitTab: View {
         }
     }
 
-    private func switchRow(_ title: String, on: Binding<Bool>, tint: Color, note: String? = nil) -> some View {
+    private func switchRow(_ title: String, on: Binding<Bool>, tint: Color) -> some View {
         Toggle(isOn: on) {
             HStack {
                 Text(title).foregroundStyle(Theme.text)
-                if let note { Text(note).font(.caption).foregroundStyle(Theme.muted) }
             }
         }
         .tint(tint)

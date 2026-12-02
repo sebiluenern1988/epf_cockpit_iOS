@@ -320,8 +320,9 @@ final class ScooterConnection: NSObject, ObservableObject {
     func setDriveMode(_ mode: DriveMode) {
         guard isLive else { return }
         driveMode = mode
-        // Nur senden, wenn gerade nicht geparkt ist; sonst gilt der Modus beim Entparken.
-        if parked == false { sendDrive(op: mode.op) }
+        // Wunsch des Nutzers: Der Modus wird sofort beim Umlegen des Schalters gesendet.
+        // Achtung (ungeprüft): 0x82/0xA2 heben laut Vorlage ggf. die Parkbremse auf.
+        sendDrive(op: mode.op)
     }
 
     func setVoice(_ on: Bool) {

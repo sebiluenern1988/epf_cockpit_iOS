@@ -6,7 +6,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.3"
+    MARKETING_VERSION: "0.5"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   EPFCockpit:
@@ -18,8 +18,13 @@ targets:
       properties:
         CFBundleDisplayName: EPF Cockpit
         NSBluetoothAlwaysUsageDescription: "Die App verbindet sich per Bluetooth mit deinem E-Scooter, um Telemetrie anzuzeigen und Funktionen zu steuern."
+        NSLocationWhenInUseUsageDescription: "Für Karte und Navigation nutzt die App deinen Standort."
+        NSLocationTemporaryUsageDescriptionDictionary:
+          LocationAccuracyAuthorizationDescription: "Für die Routenführung wird dein genauer Standort benötigt."
         UIBackgroundModes:
           - bluetooth-central
+          - audio
+          - location
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations:
